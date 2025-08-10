@@ -1,0 +1,413 @@
+openapi: 3.0.3
+info:
+  title: Bus Booking System API
+  description: API for booking bus tickets with seat selection and passenger management
+  version: 1.0.0
+  contact:
+    name: Bus Booking System
+    url: https://github.com/your-repo/bus-booking-system
+
+servers:
+  - url: /api
+    description: Local development server
+
+paths:
+  /buses:
+    get:
+      summary: Search buses
+      description: Search for available buses based on departure city, arrival city, date, and optional filters
+      tags:
+        - Buses
+      parameters:
+        - name: departureCity
+          in: query
+          required: true
+          description: City of departure
+          schema:
+            type: string
+            example: "Mumbai"
+        - name: arrivalCity
+          in: query
+          required: true
+          description: City of arrival
+          schema:
+            type: string
+            example: "Delhi"
+        - name: date
+          in: query
+          required: true
+          description: Date of travel (YYYY-MM-DD format)
+          schema:
+            type: string
+            format: date
+            example: "2024-12-25"
+        - name: seatType
+          in: query
+          required: false
+          description: Type of seat preference
+          schema:
+            $ref: '#/components/schemas/SeatType'
+        - name: isAC
+          in: query
+          required: false
+          description: AC preference
+          schema:
+            type: boolean
+            example: true
+        - name: departureSlot
+          in: query
+          required: false
+          description: Preferred departure time slot
+          schema:
+            $ref: '#/components/schemas/DepartureSlot'
+        - name: page
+          in: query
+          required: false
+          description: Page number for pagination
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          required: false
+          description: Number of results per page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+      responses:
+        '200':
+          description: Successful response with list of buses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusSearchResponse'
+        '400':
+          description: Invalid request parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /buses/{busId}:
+    get:
+      summary: Get bus details with seat layout
+      description: Retrieve detailed information about a specific bus including seat layout
+      tags:
+        - Buses
+      parameters:
+        - name: busId
+          in: path
+          required: true
+          description: Unique identifier of the bus
+          schema:
+            type: string
+            example: "bus_123"
+      responses:
+        '200':
+          description: Successful response with bus details and seat layout
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusWithSeats'
+        '404':
+          description: Bus not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /bookings:
+    post:
+      summary: Create a new booking
+      description: Book selected seats for passengers on a specific bus
+      tags:
+        - Bookings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingRequest'
+      responses:
+        '200':
+          description: Booking created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingResponse'
+        '400':
+          description: Invalid booking request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Seats are no longer available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    SeatType:
+      type: string
+      enum:
+        - normal
+        - semi-sleeper
+        - sleeper
+      example: normal
+
+    DepartureSlot:
+      type: string
+      enum:
+        - morning
+        - afternoon
+        - evening
+        - night
+      example: morning
+
+    Gender:
+      type: string
+      enum:
+        - male
+        - female
+      example: male
+
+    SleeperLevel:
+      type: string
+      enum:
+        - upper
+        - lower
+      example: lower
+
+    Stop:
+      type: object
+      properties:
+        stopName:
+          type: string
+          example: "Central Bus Stand"
+        departureTime:
+          type: string
+          example: "14:30"
+        arrivalTime:
+          type: string
+          example: "14:35"
+
+    Bus:
+      type: object
+      required:
+        - id
+        - name
+        - stops
+        - availableSeats
+        - price
+        - seatTypes
+        - isAC
+      properties:
+        id:
+          type: string
+          example: "bus_123"
+        name:
+          type: string
+          example: "Mumbai Express"
+        stops:
+          type: array
+          items:
+            $ref: '#/components/schemas/Stop'
+        availableSeats:
+          type: integer
+          minimum: 0
+          example: 42
+        price:
+          type: number
+          minimum: 0
+          example: 850.00
+        seatTypes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SeatType'
+        isAC:
+          type: boolean
+          example: true
+
+    Seat:
+      type: object
+      required:
+        - seatNumber
+        - isAvailable
+        - row
+        - column
+        - seatType
+      properties:
+        seatNumber:
+          type: integer
+          example: 15
+        isAvailable:
+          type: boolean
+          example: true
+        row:
+          type: integer
+          example: 4
+        column:
+          type: integer
+          example: 3
+        seatType:
+          $ref: '#/components/schemas/SeatType'
+        sleeperLevel:
+          $ref: '#/components/schemas/SleeperLevel'
+
+    BusWithSeats:
+      allOf:
+        - $ref: '#/components/schemas/Bus'
+        - type: object
+          required:
+            - seats
+          properties:
+            seats:
+              type: array
+              items:
+                $ref: '#/components/schemas/Seat'
+
+    PassengerDetails:
+      type: object
+      required:
+        - name
+        - age
+        - gender
+      properties:
+        name:
+          type: string
+          example: "John Doe"
+        age:
+          type: integer
+          minimum: 1
+          maximum: 120
+          example: 28
+        gender:
+          $ref: '#/components/schemas/Gender'
+
+    BusSearchParams:
+      type: object
+      required:
+        - departureCity
+        - arrivalCity
+        - date
+      properties:
+        departureCity:
+          type: string
+          example: "Mumbai"
+        arrivalCity:
+          type: string
+          example: "Delhi"
+        date:
+          type: string
+          format: date
+          example: "2024-12-25"
+        seatType:
+          $ref: '#/components/schemas/SeatType'
+        isAC:
+          type: boolean
+          example: true
+        departureSlot:
+          $ref: '#/components/schemas/DepartureSlot'
+        page:
+          type: integer
+          minimum: 1
+          default: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 10
+
+    BusSearchResponse:
+      type: object
+      required:
+        - page
+        - pageSize
+        - totalPages
+        - totalBuses
+        - buses
+      properties:
+        page:
+          type: integer
+          example: 1
+        pageSize:
+          type: integer
+          example: 10
+        totalPages:
+          type: integer
+          example: 5
+        totalBuses:
+          type: integer
+          example: 42
+        buses:
+          type: array
+          items:
+            $ref: '#/components/schemas/Bus'
+
+    BookingRequest:
+      type: object
+      required:
+        - busId
+        - seats
+        - passengerDetails
+      properties:
+        busId:
+          type: string
+          example: "bus_123"
+        seats:
+          type: array
+          items:
+            type: integer
+          example: [15, 16]
+        passengerDetails:
+          type: array
+          items:
+            $ref: '#/components/schemas/PassengerDetails'
+
+    BookingResponse:
+      type: object
+      required:
+        - message
+        - id
+        - seatsBooked
+        - totalPrice
+      properties:
+        message:
+          type: string
+          example: "Booking successful"
+        id:
+          type: string
+          example: "booking_456"
+        seatsBooked:
+          type: array
+          items:
+            type: integer
+          example: [15, 16]
+        totalPrice:
+          type: number
+          minimum: 0
+          example: 1700.00
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          example: "Invalid request"
+        details:
+          type: string
+          example: "Departure city is required"
+
+tags:
+  - name: Buses
+    description: Bus search and information endpoints
+  - name: Bookings
+    description: Booking creation and management endpoints
